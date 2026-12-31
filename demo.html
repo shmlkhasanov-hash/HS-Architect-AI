@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HS Architect AI · Планировка</title>
+<style>
+body{background:#f5f4ed;color:#173c34;font:17px/1.5 system-ui;margin:5vh auto;padding:0 5%;max-width:980px}
+h1{font-size:clamp(23px,4vw,39px);margin:.3em 0} header{letter-spacing:.16em;font-size:13px;font-weight:bold}
+form{display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin:24px 0}
+input,select{display:block;color:inherit;background:white;border:1px solid #829c90;padding:9px;font:inherit;border-radius:4px}input{width:7em}
+svg{display:block;width:100%;max-height:58vh}output{font-weight:bold}p{font-size:15px}
+</style>
+<header>HS ARCHITECT AI / 01</header>
+<h1>Эскизная планировка</h1>
+<form>
+<label>Режим<select id="mode"><option>Комнаты</option><option>Банкетный зал</option></select></label>
+<label>Ширина, м<input id="width" type="number" min="1" max="100" step="any" value="15.8" required></label>
+<label>Глубина, м<input id="depth" type="number" min="1" max="100" step="any" value="12" required></label>
+<label>Вариант<select id="choice"><option>1</option><option>2</option><option>3</option></select></label>
+</form>
+<output aria-live="polite"></output>
+<figure style="margin:20px 0"></figure>
+<p id="note"></p>
+<p>Эскиз не учитывает двери, несущие конструкции, доступность и эвакуацию. Количество мест расчётное.</p>
+<script src="geometry.js"></script>
+<script>
+const form = document.querySelector('form');
+const choice = document.querySelector('#choice');
+const rooms = ['Гостиная','Столовая','Спальня','Детская','Кухня','Ванная']
+  .map((name,i) => ({name,area:[27,27,16,16,12,9][i]}));
+function render() {
+  const hall = document.querySelector('#mode').selectedIndex === 1;
+  const w = document.querySelector('#width').valueAsNumber;
+  const d = document.querySelector('#depth').valueAsNumber;
+  const figure = document.querySelector('figure');
+  const status = document.querySelector('output');
+  figure.replaceChildren();
+  choice.disabled = hall;
+  document.querySelector('#note').textContent = hall
+    ? 'Стол 1,8 × 0,9 м. Зона стульев 0,55 м с каждой длинной стороны. Проходы и отступы от стен 1,1 м.'
+    : 'Наружные стены 380 мм, перегородки 120 мм, коридор 1,4 м. Минимальные площади комнат в м² — 27, 27, 16, 16, 12 и 9.';
+  if (!form.checkValidity()) { status.textContent = 'Укажите размеры от 1 до 100 м.'; return; }
+  const plans = hall ? [] : geom.layouts(w,d,.38,.12,1.4,2,rooms);
+  if (!hall && choice.selectedIndex >= plans.length) choice.selectedIndex = 0;
+  [...choice.options].forEach((o,i) => o.disabled = !hall && i >= plans.length);
+  const plan = hall ? geom.banquet(w,d,1.8,.9,.55,1.1,1.1,.6) : plans[choice.selectedIndex];
+  if (!plan || (hall && !plan.count)) { status.textContent = 'Для этих размеров схема не найдена.'; return; }
+  status.textContent = hall ? 'Столов — '+plan.items.length+' · Мест — '+plan.count
+    : 'Вариантов — '+plans.length+' · Площадь комнат — '+plan.rooms.reduce((s,r)=>s+r.area,0).toFixed(1)+' м²';
+  figure.innerHTML = geom.drawing(plan);
+}
+form.oninput = render;
+form.onsubmit = e => e.preventDefault();
+render();
+</script>
+</html>
